@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>内存管理模拟系统</title>
+<style>
+/* ============================================================
+   CSS Reset & Base — 浅色主题
+   ============================================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font-family: 'Segoe UI', 'Microsoft YaHei', -apple-system, sans-serif;
+    background: #f0f2f5;
+    color: #333;
+    min-height: 100vh;
+}
+
+/* Header */
+.header {
+    background: #fff;
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    z-index: 10;
+}
+.header-left h1 { font-size: 1.3em; color: #1a56db; font-weight: 600; }
+.header-left .subtitle { font-size: 0.8em; color: #888; margin-top: 2px; }
+
+.timer-display {
+    font-size: 1.6em; font-weight: 700; color: #1a56db;
+    font-family: 'Consolas', monospace;
+    background: #f0f4ff; padding: 6px 18px;
+    border-radius: 8px; border: 1px solid #d0dcff;
+}
+
+/* Tab Bar */
+.tab-bar {
+    display: flex; background: #fff;
+    border-bottom: 1px solid #e8e8e8; padding: 0 28px;
+}
+.tab-btn {
+    padding: 11px 24px; cursor: pointer; border: none;
+    background: transparent; color: #888; font-size: 0.9em;
+    font-weight: 500; transition: all 0.2s;
+    border-bottom: 3px solid transparent;
+}
+.tab-btn:hover { color: #333; background: #fafafa; }
+.tab-btn.active { color: #1a56db; border-bottom-color: #1a56db; background: #f0f4ff; }
+
+/* Main Container */
+.main-container {
+    display: flex; gap: 16px; padding: 16px 28px;
+    max-width: 1500px; margin: 0 auto;
+}
+
+/* Left Panel */
+.left-panel {
+    flex: 0 0 320px; display: flex; flex-direction: column; gap: 12px;
+}
+
+/* Right Panel */
+.right-panel {
+    flex: 1; display: flex; flex-direction: column; gap: 12px; overflow-y: auto;
+}
+
+/* Cards */
+.panel-card {
+    background: #fff; border-radius: 10px; padding: 16px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06); border: 1px solid #eee;
+}
+.panel-card h3 { font-size: 0.9em; color: #1a56db; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #f0f0f0; }
+.panel-card p.hint { font-size: 0.75em; color: #999; margin-bottom: 8px; }
+
+/* Buttons */
+.btn {
+    padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer;
+    font-size: 0.82em; font-weight: 500; transition: all 0.2s; white-space: nowrap;
+}
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-primary { background: #1a56db; color: #fff; flex: 1; }
+.btn-primary:hover:not(:disabled) { background: #1548c0; }
+.btn-danger { background: #e02424; color: #fff; flex: 1; }
+.btn-danger:hover:not(:disabled) { background: #c81e1e; }
+.btn-default { background: #6b7280; color: #fff; }
+.btn-default:hover:not(:disabled) { background: #4b5563; }
+.btn-create { background: #059669; color: #fff; padding: 8px 16px; }
+.btn-create:hover:not(:disabled) { background: #047857; }
+.btn-small { padding: 5px 12px; font-size: 0.73em; }
+.btn-outline {
+    background: #fff; color: #1a56db; border: 1px solid #1a56db;
+}
+.btn-outline:hover { background: #f0f4ff; }
+
+/* Mode & Algo Groups */
+.mode-group, .algo-group { display: flex; background: #f0f2f5; border-radius: 8px; padding: 3px; }
+.mode-btn, .algo-btn {
+    flex: 1; padding: 8px 10px; border: none; background: transparent;
+    color: #888; border-radius: 6px; cursor: pointer; font-size: 0.82em;
+    font-weight: 500; transition: all 0.2s;
+}
+.mode-btn:hover, .algo-btn:hover { color: #555; }
+.mode-btn.selected, .algo-btn.selected {
+    background: #fff; color: #1a56db; box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+/* Manual Form */
+.manual-form { display: flex; gap: 8px; align-items: flex-end; }
+.form-group { display: flex; flex-direction: column; gap: 3px; flex: 1; }
+.form-group label { font-size: 0.73em; color: #888; font-weight: 500; }
+.form-group input {
+    width: 100%; padding: 8px 10px; border: 1px solid #ddd;
+    border-radius: 6px; background: #fafafa; color: #333; font-size: 0.85em;
+}
+.form-group input:focus { outline: none; border-color: #1a56db; }
+.stat-row {
+    display: flex; justify-content: space-between; padding: 4px 0;
+    font-size: 0.8em; color: #666;
+}
+.stat-row .val { font-weight: 600; color: #333; }
+.stat-row .val.fault { color: #dc2626; }
+.stat-row .val.hit { color: #059669; }
+
+/* Memory Bar */
+.memory-viz {
+    background: #fff; border-radius: 10px; padding: 18px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06); border: 1px solid #eee;
+}
+.memory-viz h3 { font-size: 0.95em; color: #1a56db; margin-bottom: 4px; }
+.memory-viz .subtitle { font-size: 0.78em; color: #999; margin-bottom: 14px; }
+.memory-bar-container {
+    position: relative; width: 100%; height: 52px;
+    background: #f5f6fa; border-radius: 6px; overflow: hidden;
+    margin-bottom: 14px; border: 1px solid #e8e8e8;
+}
+.memory-segment {
+    position: absolute; top: 0; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.7em; font-weight: 600; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+    transition: filter 0.15s; min-width: 2px;
+}
+.memory-segment:hover { filter: brightness(0.9); }
+.memory-segment.free { background: #6ee7b7; color: #065f46; }
+.memory-segment.allocated { background: #93c5fd; color: #1e3a5f; border-right: 1px solid #bfdbfe; }
+.memory-legend { display: flex; gap: 20px; font-size: 0.78em; margin-bottom: 12px; color: #666; }
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-dot { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.1); }
+.legend-dot.free { background: #6ee7b7; }
+.legend-dot.allocated { background: #93c5fd; }
+.memory-stats { display: flex; gap: 20px; font-size: 0.8em; color: #888; flex-wrap: wrap; }
+.memory-stats span { font-weight: 600; color: #333; }
+
+/* Process Lists */
+.lists-row { display: flex; gap: 12px; }
+.lists-row .list-card { flex: 1; }
+.list-card {
+    background: #fff; border-radius: 10px; padding: 14px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06); border: 1px solid #eee;
+    min-height: 150px; max-height: 280px; overflow-y: auto;
+}
+.list-card h4 { font-size: 0.82em; color: #1a56db; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #f0f0f0; }
+.process-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 7px 10px; border-radius: 6px; font-size: 0.76em;
+    margin-bottom: 4px; background: #fafbfc; border: 1px solid #f0f0f0;
+}
+.process-item:hover { background: #f0f4ff; }
+.process-item.running { border-left: 3px solid #059669; }
+.process-item.waiting { border-left: 3px solid #d97706; }
+.process-item.failed  { border-left: 3px solid #dc2626; }
+.process-item.finished { border-left: 3px solid #9ca3af; opacity: 0.7; }
+.process-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.process-info .pid { font-weight: 600; color: #333; }
+.process-info .detail { font-size: 0.85em; color: #888; word-break: break-all; }
+.btn-release {
+    padding: 4px 10px; font-size: 0.73em;
+    background: #fef2f2; color: #dc2626;
+    border: 1px solid #fecaca; border-radius: 4px; cursor: pointer;
+    white-space: nowrap; flex-shrink: 0;
+}
+.btn-release:hover { background: #fee2e2; }
+.empty-hint { text-align: center; color: #ccc; padding: 24px; font-size: 0.83em; }
+.failed-card { border-left: 3px solid #dc2626; }
+
+/* Event Log */
+.event-log {
+    background: #fff; border-radius: 10px; padding: 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06); border: 1px solid #eee;
+    max-height: 180px; overflow-y: auto;
+}
+.event-log h4 { font-size: 0.82em; color: #1a56db; margin-bottom: 6px; }
+.event-item {
+    font-size: 0.73em; padding: 3px 0; color: #666;
+    font-family: 'Consolas', monospace; border-bottom: 1px solid #f8f8f8;
+}
+.event-item.success { color: #059669; }
+.event-item.error { color: #dc2626; }
+.event-item.info { color: #1a56db; }
+
+/* ============================================================
+   PAGING TAB STYLES
+   ============================================================ */
+
+/* Sub-tabs within paging */
+.sub-tab-bar {
+    display: flex; gap: 4px; margin-bottom: 16px;
+    background: #f0f2f5; border-radius: 8px; padding: 3px;
+}
+.sub-tab-btn {
+    flex: 1; padding: 7px 16px; border: none; background: transparent;
+    color: #888; border-radius: 6px; cursor: pointer;
+    font-size: 0.82em; font-weight: 500; transition: all 0.2s;
+}
+.sub-tab-btn:hover { color: #555; }
+.sub-tab-btn.active {
+    background: #fff; color: #1a56db;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+
+/* Frame Boxes (Basic View) */
+.frames-row {
+    display: flex; gap: 16px; margin-bottom: 20px;
+}
+.frame-box {
+    flex: 1; border: 2px solid #e5e7eb; border-radius: 10px;
+    padding: 12px; min-height: 200px; background: #fafbfc;
+    transition: all 0.3s;
+}
+.frame-box.current {
+    border-color: #1a56db; background: #f0f4ff;
+    box-shadow: 0 0 0 3px rgba(26,86,219,0.15);
+}
+.frame-box .frame-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 10px; padding-bottom: 8px; border-bottom: 2px solid #e5e7eb;
+}
+.frame-box.current .frame-header { border-bottom-color: #93c5fd; }
+.frame-box .frame-label {
+    font-size: 0.8em; font-weight: 700; color: #1a56db;
+}
+.frame-box .page-badge {
+    font-size: 0.9em; font-weight: 700;
+    padding: 3px 12px; border-radius: 20px;
+}
+.page-badge.loaded { background: #dbeafe; color: #1e40af; }
+.page-badge.empty { background: #f3f4f6; color: #9ca3af; }
+
+.frame-instructions {
+    display: flex; flex-direction: column; gap: 3px;
+}
+.frame-inst {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 3px 6px; border-radius: 4px; font-size: 0.7em;
+    font-family: 'Consolas', monospace;
+}
+.frame-inst.executed { color: #c0c0c0; font-weight: 400; }
+.frame-inst.not-executed { color: #1a1a2e; font-weight: 700; }
+.frame-inst.current-inst {
+    background: #1a56db; color: #fff; font-weight: 600;
+    border-radius: 4px;
+}
+.frame-inst.current-inst .jump { color: #bfdbfe; }
+.frame-inst .addr { font-weight: inherit; }
+.frame-inst .jump { font-size: 0.85em; opacity: 0.6; }
+
+/* Stats highlight box */
+.stats-highlight {
+    background: #f0f4ff; border-radius: 8px; padding: 12px; margin-top: 8px;
+    display: flex; gap: 16px; justify-content: space-around; text-align: center;
+}
+.stat-item { display: flex; flex-direction: column; }
+.stat-item .num { font-size: 1.4em; font-weight: 700; color: #1a56db; }
+.stat-item .lbl { font-size: 0.7em; color: #888; }
+.stat-item .num.fault-num { color: #dc2626; }
+
+/* Page Grid (Overview View) */
+.page-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 10px; margin-bottom: 16px;
+}
+.page-cell {
+    border-radius: 10px;
+    padding: 10px;
+    font-size: 0.72em; cursor: default;
+    transition: all 0.3s; border: 2px solid transparent;
+    min-height: 130px;
+}
+.page-cell.not-loaded { background: #f8f9fa; border-color: #e5e7eb; }
+.page-cell.in-memory { background: #eff6ff; border-color: #93c5fd; }
+.page-cell.current-page {
+    background: #1a56db; color: #fff; border-color: #1e3a8a;
+    box-shadow: 0 0 16px rgba(26,86,219,0.45);
+    animation: pulse 1.5s ease-in-out infinite;
+}
+@keyframes pulse {
+    0%, 100% { box-shadow: 0 0 8px rgba(26,86,219,0.3); }
+    50% { box-shadow: 0 0 22px rgba(26,86,219,0.6); }
+}
+.page-cell .pg-header {
+    display: flex; justify-content: space-between; align-items: center;
+    font-weight: 700; margin-bottom: 6px; padding-bottom: 4px;
+    border-bottom: 1px solid rgba(0,0,0,0.08);
+}
+.page-cell.current-page .pg-header { border-bottom-color: rgba(255,255,255,0.2); }
+.page-cell .pg-num { font-size: 1em; }
+.page-cell .pg-range { font-size: 0.75em; opacity: 0.7; }
+.page-cell .pg-frame { font-size: 0.65em; opacity: 0.6; }
+
+.page-cell .inst-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
+}
+.page-cell .inst-dot {
+    aspect-ratio: 1.5; border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.65em; font-weight: 600;
+    transition: all 0.2s;
+}
+.inst-dot.executed {
+    background: #d1d5db; color: #9ca3af; font-weight: 400;
+}
+.inst-dot.not-executed {
+    background: #374151; color: #f3f4f6; font-weight: 700;
+}
+.inst-dot.current-instr {
+    background: #fbbf24; color: #1a1a2e; font-weight: 800;
+    box-shadow: 0 0 6px rgba(251,191,36,0.5);
+}
+.page-cell.current-page .inst-dot.executed { background: rgba(255,255,255,0.2); color: rgba(255,255,255,0.6); }
+.page-cell.current-page .inst-dot.not-executed { background: #fff; color: #1a56db; font-weight: 700; }
+.page-cell.current-page .inst-dot.current-instr { background: #fbbf24; color: #1a1a2e; font-weight: 800; }
+
+/* Speed slider */
+.speed-slider {
+    width: 100%; margin: 6px 0;
+    -webkit-appearance: none; appearance: none;
+    height: 6px; background: #e5e7eb; border-radius: 3px; outline: none;
+}
+.speed-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 20px; height: 20px;
+    background: #1a56db; border-radius: 50%; cursor: pointer;
+}
+.speed-labels { display: flex; justify-content: space-between; font-size: 0.7em; color: #999; }
+
+/* Overview Legend */
+.page-overview-legend {
+    display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.75em; color: #666; margin-bottom: 12px;
+}
+.leg-dot { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 4px; vertical-align: middle; }
+.leg-dot.current { background: #1a56db; }
+.leg-dot.loaded { background: #93c5fd; }
+.leg-dot.current-instr { background: #fbbf24; }
+.leg-dot.executed-dot { background: #d1d5db; }
+.leg-dot.not-executed-dot { background: #374151; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #ddd; border-radius: 3px; }
+
+/* Responsive */
+@media (max-width: 900px) {
+    .main-container { flex-direction: column; padding: 12px; }
+    .left-panel { flex: none; }
+    .lists-row { flex-direction: column; }
+    .frames-row { flex-direction: column; }
+    .page-grid { grid-template-columns: repeat(4, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+    <div class="header-left">
+        <h1>内存管理模拟系统</h1>
+        <div class="subtitle">操作系统课程项目 — 动态分区分配 &amp; 请求调页存储管理</div>
+    </div>
+    <div class="timer-display" id="timerDisplay">⏱ 0s</div>
+</div>
+
+<!-- Tab Bar -->
+<div class="tab-bar">
+    <button class="tab-btn active" id="tabDynamic" onclick="switchTab('dynamic')">
+        📦 动态分区分配
+    </button>
+    <button class="tab-btn" id="tabPaging" onclick="switchTab('paging')">
+        📄 请求调页存储管理
+    </button>
+</div>
+
+<!-- ============================================================ -->
+<!-- DYNAMIC PARTITION TAB CONTENT -->
+<!-- ============================================================ -->
+<div class="main-container" id="containerDynamic">
+
+    <div class="left-panel">
+
+        <!-- Mode -->
+        <div class="panel-card">
+            <h3>📌 运行模式</h3>
+            <div class="mode-group">
+                <button class="mode-btn selected" id="btnManual" onclick="switchMode('manual')">✋ 手动模式</button>
+                <button class="mode-btn" id="btnAuto" onclick="switchMode('auto')">🤖 自动演示</button>
+            </div>
+            <p class="hint" id="modeHint" style="margin-top:6px;">手动模式：用户自行创建和释放进程，无时间限制</p>
+        </div>
+
+        <!-- Algorithm -->
+        <div class="panel-card">
+            <h3>🔧 分配算法</h3>
+            <div class="algo-group">
+                <button class="algo-btn selected" id="btnFF" onclick="setAlgorithm('first_fit')">首次适应 FF</button>
+                <button class="algo-btn" id="btnBF" onclick="setAlgorithm('best_fit')">最佳适应 BF</button>
+            </div>
+        </div>
+
+        <!-- Auto Demo -->
+        <div class="panel-card" id="autoDemoCard" style="display:none;">
+            <h3>🤖 自动演示控制</h3>
+            <p class="hint">随机生成30个进程，模拟实时分配与回收过程</p>
+            <div style="display:flex;gap:8px;">
+                <button class="btn btn-primary" id="btnAutoStart" onclick="startAutoDemo()">▶ 开始演示</button>
+                <button class="btn btn-danger" id="btnAutoStop" onclick="stopAutoDemo()" disabled>⏹ 停止</button>
+            </div>
+        </div>
+
+        <!-- Manual Create -->
+        <div class="panel-card" id="manualCreateCard">
+            <h3>✋ 创建进程</h3>
+            <p class="hint">输入进程所需内存大小，点击创建即可分配</p>
+            <div class="manual-form">
+                <div class="form-group">
+                    <label>内存需求 (KB)</label>
+                    <input type="number" id="inputMemory" value="80" min="1" max="640" placeholder="1~640 KB">
+                </div>
+                <button class="btn btn-create" onclick="createProcess()">➕ 创建</button>
+            </div>
+        </div>
+
+        <button class="btn btn-default" onclick="resetSystem()" style="width:100%;">🔄 重置系统</button>
+
+        <div class="event-log" id="eventLog">
+            <h4>📋 事件日志</h4>
+            <div id="eventList"><div class="empty-hint">等待事件...</div></div>
+        </div>
+    </div>
+
+    <div class="right-panel">
+        <!-- Memory Viz -->
+        <div class="memory-viz">
+            <h3>📊 内存使用概览</h3>
+            <div class="subtitle">
+                总内存 <strong>640 KB</strong> &nbsp;|&nbsp;
+                已使用 <strong id="memUsedStrong">0 KB</strong> &nbsp;|&nbsp;
+                空闲 <strong id="memFreeStrong">640 KB</strong> &nbsp;|&nbsp;
+                空闲块 <strong id="memBlocksStrong">1</strong> 个
+            </div>
+            <div class="memory-bar-container" id="memoryBar"></div>
+            <div class="memory-legend">
+                <div class="legend-item"><div class="legend-dot free"></div> 空闲分区</div>
+                <div class="legend-item"><div class="legend-dot allocated"></div> 已分配分区</div>
+            </div>
+            <div class="memory-stats" id="memoryDetailStats"></div>
+        </div>
+
+        <!-- Process Lists -->
+        <div class="lists-row">
+            <div class="list-card"><h4>🟢 运行中进程</h4><div id="runningList"><div class="empty-hint">暂无运行中的进程</div></div></div>
+            <div class="list-card"><h4>🟡 等待分配</h4><div id="waitingList"><div class="empty-hint">暂无等待分配的进程</div></div></div>
+            <div class="list-card failed-card"><h4>🔴 分配失败</h4><div id="failedList"><div class="empty-hint">暂无失败的进程</div></div></div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGING TAB CONTENT -->
+<!-- ============================================================ -->
+<div class="main-container" id="containerPaging" style="display:none;">
+
+    <div class="left-panel">
+
+        <!-- Algorithm -->
+        <div class="panel-card">
+            <h3>🔧 页面置换算法</h3>
+            <div class="algo-group">
+                <button class="algo-btn selected" id="btnPgFIFO" onclick="setPageAlgo('fifo')">FIFO</button>
+                <button class="algo-btn" id="btnPgLRU" onclick="setPageAlgo('lru')">LRU</button>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="panel-card">
+            <h3>🎮 执行控制</h3>
+            <p class="hint">320条指令 / 32页 / 4个内存块</p>
+            <div style="display:flex;gap:8px;margin-bottom:8px;">
+                <button class="btn btn-primary" id="btnPgStart" onclick="startPaging()">▶ 开始</button>
+                <button class="btn btn-danger" id="btnPgStop" onclick="stopPaging()" disabled>⏹ 停止</button>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:10px;">
+                <button class="btn btn-outline btn-small" id="btnPgStep" onclick="stepPaging()">⏭ 单步执行</button>
+                <button class="btn btn-default btn-small" onclick="resetPaging()" style="flex:1;">🔄 重置</button>
+            </div>
+            <!-- Speed Control -->
+            <label style="font-size:0.78em;color:#666;font-weight:500;">⚡ 执行速度: <span id="speedLabel">600ms</span></label>
+            <input type="range" class="speed-slider" id="speedSlider" min="50" max="2000" value="600" step="50"
+                   oninput="onSpeedChange(this.value)">
+            <div class="speed-labels"><span>快 50ms</span><span>慢 2000ms</span></div>
+        </div>
+
+        <!-- Statistics -->
+        <div class="panel-card">
+            <h3>📈 统计信息</h3>
+            <div class="stats-highlight">
+                <div class="stat-item"><div class="num" id="pgStepNum">0</div><div class="lbl">已执行</div></div>
+                <div class="stat-item"><div class="num fault-num" id="pgFaultNum">0</div><div class="lbl">缺页次数</div></div>
+                <div class="stat-item"><div class="num fault-num" id="pgFaultRate">0%</div><div class="lbl">缺页率</div></div>
+            </div>
+        </div>
+
+        <!-- Current Instruction -->
+        <div class="panel-card">
+            <h3>📍 当前指令</h3>
+            <div class="stat-row"><span>逻辑地址</span><span class="val" id="pgCurrAddr">—</span></div>
+            <div class="stat-row"><span>所在页号</span><span class="val" id="pgCurrPage">—</span></div>
+            <div class="stat-row"><span>页内偏移</span><span class="val" id="pgCurrOff">—</span></div>
+            <div class="stat-row"><span>物理地址</span><span class="val" id="pgCurrPhys">—</span></div>
+            <div class="stat-row"><span>序列位置</span><span class="val" id="pgSeqIdx">0 / 320</span></div>
+        </div>
+
+        <!-- Event Log -->
+        <div class="event-log" id="pgEventLog">
+            <h4>📋 事件日志</h4>
+            <div id="pgEventList"><div class="empty-hint">等待事件...</div></div>
+        </div>
+    </div>
+
+    <div class="right-panel">
+        <!-- Sub-tabs: Basic / Overview -->
+        <div class="sub-tab-bar">
+            <button class="sub-tab-btn active" id="subBasic" onclick="switchPagingView('basic')">📦 内存块详情 (基本视图)</button>
+            <button class="sub-tab-btn" id="subOverview" onclick="switchPagingView('overview')">🗺 32页总览</button>
+        </div>
+
+        <!-- === BASIC VIEW: 4 Frame Boxes === -->
+        <div id="viewBasic">
+            <div class="frames-row" id="framesRow">
+                <!-- dynamically filled -->
+            </div>
+        </div>
+
+        <!-- === OVERVIEW VIEW: 32 Page Grid === -->
+        <div id="viewOverview" style="display:none;">
+            <div class="panel-card">
+                <h3>🗺 全部 32 页状态</h3>
+                <div class="page-overview-legend">
+                    <span><span class="leg-dot current"></span> 正在执行</span>
+                    <span><span class="leg-dot loaded"></span> 已在内存</span>
+                    <span><span class="leg-dot not-executed-dot"></span> 未执行指令</span>
+                    <span><span class="leg-dot executed-dot"></span> 已执行指令</span>
+                    <span><span class="leg-dot current-instr"></span> 当前指令</span>
+                </div>
+                <div class="page-grid" id="pageGrid">
+                    <!-- dynamically filled -->
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- ============================================================
+     JavaScript
+     ============================================================ -->
+<script>
+// ============================================================
+// Global State
+// ============================================================
+let activeTab = 'dynamic';
+let pagingView = 'basic';
+let pollTimer = null;
+let eventPollTimer = null;
+
+// Dynamic partition state
+let currentMode = 0;
+let autoRunning = false;
+let lastProcessesData = [];
+
+// Paging state
+let pagingRunning = false;
+let pagingFinished = false;
+let lastPagingState = null; // cache for display
+let pagingPollInterval = 200; // 轮询间隔 (ms), 根据速度自适应
+let pagingPollTimer = null;
+
+// ============================================================
+// Tab Switching
+// ============================================================
+function switchTab(tab) {
+    activeTab = tab;
+    document.getElementById('tabDynamic').classList.toggle('active', tab === 'dynamic');
+    document.getElementById('tabPaging').classList.toggle('active', tab === 'paging');
+    document.getElementById('containerDynamic').style.display = (tab === 'dynamic') ? '' : 'none';
+    document.getElementById('containerPaging').style.display = (tab === 'paging') ? '' : 'none';
+
+    if (tab === 'dynamic') {
+        document.getElementById('timerDisplay').style.display = '';
+        refreshState();
+    } else {
+        document.getElementById('timerDisplay').style.display = 'none';
+        refreshPagingState();
+    }
+}
+
+// ============================================================
+// Paging Sub-View Switching
+// ============================================================
+function switchPagingView(view) {
+    pagingView = view;
+    document.getElementById('subBasic').classList.toggle('active', view === 'basic');
+    document.getElementById('subOverview').classList.toggle('active', view === 'overview');
+    document.getElementById('viewBasic').style.display = (view === 'basic') ? '' : 'none';
+    document.getElementById('viewOverview').style.display = (view === 'overview') ? '' : 'none';
+    if (lastPagingState) updatePagingDisplay(lastPagingState);
+}
+
+// ============================================================
+// DYNAMIC PARTITION Functions
+// ============================================================
+async function switchMode(mode) {
+    const ep = mode === 'auto' ? '/api/mode/auto' : '/api/mode/manual';
+    try {
+        const r = await fetch(ep, { method: 'POST' });
+        const d = await r.json();
+        addEventLog(d.message, 'info');
+        currentMode = (mode === 'auto') ? 1 : 0;
+        updateModeUI();
+        refreshState();
+    } catch(e) { console.error(e); }
+}
+
+function updateModeUI() {
+    const isMan = (currentMode === 0);
+    document.getElementById('btnManual').classList.toggle('selected', isMan);
+    document.getElementById('btnAuto').classList.toggle('selected', !isMan);
+    document.getElementById('manualCreateCard').style.display = isMan ? '' : 'none';
+    document.getElementById('autoDemoCard').style.display = isMan ? 'none' : '';
+    document.getElementById('modeHint').textContent = isMan
+        ? '手动模式：用户自行创建和释放进程，无时间限制'
+        : '自动演示：随机生成请求序列，计时器驱动自动分配与回收';
+}
+
+async function setAlgorithm(algo) {
+    document.getElementById('btnFF').classList.toggle('selected', algo === 'first_fit');
+    document.getElementById('btnBF').classList.toggle('selected', algo === 'best_fit');
+    try {
+        const r = await fetch(`/api/algorithm/${algo}`, { method: 'POST' });
+        addEventLog((await r.json()).message, 'info');
+        refreshState();
+    } catch(e) {}
+}
+
+async function startAutoDemo() {
+    const r = await fetch('/api/auto/start', { method: 'POST' });
+    const d = await r.json();
+    if (d.success) {
+        autoRunning = true;
+        document.getElementById('btnAutoStart').disabled = true;
+        document.getElementById('btnAutoStop').disabled = false;
+    }
+    addEventLog(d.message, d.success ? 'success' : 'error');
+}
+
+async function stopAutoDemo() {
+    const r = await fetch('/api/auto/stop', { method: 'POST' });
+    autoRunning = false;
+    document.getElementById('btnAutoStart').disabled = false;
+    document.getElementById('btnAutoStop').disabled = true;
+    addEventLog((await r.json()).message, 'info');
+}
+
+async function createProcess() {
+    const mem = parseInt(document.getElementById('inputMemory').value) || 80;
+    if (mem < 1 || mem > 640) { addEventLog('内存大小必须在 1~640 KB 之间', 'error'); return; }
+    const r = await fetch('/api/allocate', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ memory: mem })
+    });
+    const d = await r.json();
+    addEventLog(d.message, d.success ? 'success' : 'error');
+    refreshState();
+}
+
+async function releaseProcess(pid) {
+    const r = await fetch(`/api/release/${pid}`, { method: 'POST' });
+    addEventLog((await r.json()).message, 'info');
+    refreshState();
+}
+
+async function resetSystem() {
+    if (autoRunning) await stopAutoDemo();
+    await fetch('/api/reset', { method: 'POST' });
+    refreshState();
+}
+
+async function refreshState() {
+    if (activeTab !== 'dynamic') return;
+    try {
+        const r = await fetch('/api/state');
+        updateDisplay(await r.json());
+    } catch(e) {}
+}
+
+function updateDisplay(data) {
+    document.getElementById('timerDisplay').textContent = `⏱ ${data.simulation_time}s`;
+    if (data.sim_mode !== undefined && data.sim_mode !== currentMode) {
+        currentMode = data.sim_mode; updateModeUI();
+    }
+    autoRunning = data.auto_running;
+    document.getElementById('btnAutoStart').disabled = autoRunning;
+    document.getElementById('btnAutoStop').disabled = !autoRunning;
+    document.getElementById('memUsedStrong').textContent = `${data.used_memory} KB`;
+    document.getElementById('memFreeStrong').textContent = `${data.free_memory} KB`;
+    document.getElementById('memBlocksStrong').textContent = data.free_blocks.length;
+    lastProcessesData = data.processes || [];
+    renderMemoryBar(data.free_blocks, data.allocated_blocks, data.total_memory, data.sim_mode, lastProcessesData);
+    renderDetailStats(data.free_blocks, data.allocated_blocks, lastProcessesData, data.sim_mode);
+    renderProcessLists(lastProcessesData);
+    document.getElementById('inputMemory').disabled = autoRunning;
+}
+
+function renderMemoryBar(freeBlocks, allocatedBlocks, totalMemory, simMode, processes) {
+    const bar = document.getElementById('memoryBar'); bar.innerHTML = '';
+    const timeMap = {};
+    for (const p of processes) { if (p.status_code === 1) timeMap[p.pid] = p.remaining_time; }
+    let segs = [];
+    for (const blk of freeBlocks) segs.push({start:blk.start_addr, end:blk.end_addr, type:'free', label:`空闲 ${blk.size}K`});
+    for (const blk of allocatedBlocks) {
+        let label = `P${blk.pid} ${blk.size}K`;
+        if (simMode === 1 && timeMap[blk.pid] !== undefined && timeMap[blk.pid] >= 0) label = `P${blk.pid} ${blk.size}K (${timeMap[blk.pid]}s)`;
+        segs.push({start:blk.start_addr, end:blk.end_addr, type:'allocated', label});
+    }
+    segs.sort((a,b)=>a.start-b.start);
+    for (const seg of segs) {
+        const div = document.createElement('div');
+        div.className = `memory-segment ${seg.type}`;
+        div.style.left = (seg.start/totalMemory*100).toFixed(2)+'%';
+        div.style.width = Math.max(0.5,(seg.end-seg.start)/totalMemory*100).toFixed(2)+'%';
+        div.textContent = seg.label;
+        div.title = `${seg.type==='free'?'空闲':'已分配'}: ${seg.start}K–${seg.end}K (${seg.end-seg.start}KB)`;
+        bar.appendChild(div);
+    }
+}
+
+function renderDetailStats(fb, ab, procs, sm) {
+    let h='';
+    for (const b of fb) h+=`<div>🟩 空闲块: <span>${b.start_addr}K–${b.end_addr}K (${b.size}KB)</span></div>`;
+    for (const b of ab) {
+        const p=procs.find(x=>x.pid===b.pid);
+        let e='';
+        if (sm===1&&p&&p.remaining_time>=0) e=` — 剩余 ${p.remaining_time}s`;
+        h+=`<div>🟦 P${b.pid}: <span>${b.start_addr}K–${b.end_addr}K (${b.size}KB)${e}</span></div>`;
+    }
+    document.getElementById('memoryDetailStats').innerHTML = h || '<div style="color:#ccc;">全部空闲</div>';
+}
+
+function renderProcessLists(processes) {
+    let rh='', wh='', fh='';
+    for (const p of processes) {
+        const cls = {0:'waiting',1:'running',2:'finished',3:'failed'}[p.status_code]||'';
+        let parts = [`内存: ${p.memory_needed}KB`];
+        parts.push(`地址: ${p.allocated_addr>=0?p.allocated_addr+'K':'—'}`);
+        if (!p.is_manual && p.status_code===1) { parts.push(`运行: ${p.run_time}s`); parts.push(`剩余: ${p.remaining_time}s`); }
+        else if (!p.is_manual && p.status_code===0) { parts.push(`到达: ${p.arrival_time}s`); parts.push(`运行: ${p.run_time}s`); }
+        else if (p.is_manual) parts.push(`类型: 手动`);
+        const rel = p.status_code===1 ? `<button class="btn-release" onclick="releaseProcess(${p.pid})">释放</button>` : '';
+        const html = `<div class="process-item ${cls}"><div class="process-info"><span class="pid">P${p.pid} — ${p.status}</span><span class="detail">${parts.join(' | ')}</span></div>${rel}</div>`;
+        if (p.status_code===1) rh+=html;
+        else if (p.status_code===0) wh+=html;
+        else if (p.status_code===3) fh+=html;
+    }
+    document.getElementById('runningList').innerHTML = rh || '<div class="empty-hint">暂无运行中的进程</div>';
+    document.getElementById('waitingList').innerHTML = wh || '<div class="empty-hint">暂无等待分配的进程</div>';
+    document.getElementById('failedList').innerHTML = fh || '<div class="empty-hint">暂无失败的进程</div>';
+}
+
+function addEventLog(msg, cls) {
+    const list = document.getElementById('eventList');
+    const hint = list.querySelector('.empty-hint'); if (hint) hint.remove();
+    const div = document.createElement('div');
+    div.className = `event-item ${cls||'info'}`;
+    div.textContent = `[${new Date().toLocaleTimeString('zh-CN',{hour12:false})}] ${msg}`;
+    list.insertBefore(div, list.firstChild);
+    while (list.children.length > 100) list.removeChild(list.lastChild);
+}
+
+// ============================================================
+// PAGING Functions
+// ============================================================
+
+async function setPageAlgo(algo) {
+    document.getElementById('btnPgFIFO').classList.toggle('selected', algo==='fifo');
+    document.getElementById('btnPgLRU').classList.toggle('selected', algo==='lru');
+    await fetch(`/api/paging/algorithm/${algo}`, { method: 'POST' });
+    refreshPagingState();
+}
+
+async function startPaging() {
+    const r = await fetch('/api/paging/start', { method: 'POST' });
+    const d = await r.json();
+    if (d.success) {
+        pagingRunning = true; pagingFinished = false;
+        document.getElementById('btnPgStart').disabled = true;
+        document.getElementById('btnPgStop').disabled = false;
+        document.getElementById('btnPgStep').disabled = true;
+    }
+    addPgEvent(d.message, d.success?'success':'error');
+}
+
+async function stopPaging() {
+    const r = await fetch('/api/paging/stop', { method: 'POST' });
+    pagingRunning = false;
+    document.getElementById('btnPgStart').disabled = false;
+    document.getElementById('btnPgStop').disabled = true;
+    document.getElementById('btnPgStep').disabled = false;
+    addPgEvent((await r.json()).message, 'info');
+}
+
+async function stepPaging() {
+    const r = await fetch('/api/paging/step', { method: 'POST' });
+    const d = await r.json();
+    if (d.finished) {
+        pagingRunning = false; pagingFinished = true;
+        document.getElementById('btnPgStart').disabled = true;
+        document.getElementById('btnPgStop').disabled = true;
+        document.getElementById('btnPgStep').disabled = true;
+    }
+    refreshPagingState();
+}
+
+async function onSpeedChange(val) {
+    const ms = parseInt(val);
+    document.getElementById('speedLabel').textContent = ms + 'ms';
+    // 轮询间隔设为执行速度的一半, 最少 80ms
+    pagingPollInterval = Math.max(80, Math.floor(ms / 2));
+    // 重建 paging 定时器以应用新间隔
+    if (pagingPollTimer) { clearInterval(pagingPollTimer); pagingPollTimer = null; }
+    pagingPollTimer = setInterval(() => {
+        if (activeTab === 'paging') refreshPagingState();
+    }, pagingPollInterval);
+
+    try {
+        await fetch('/api/paging/speed', {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({ delay_ms: ms })
+        });
+    } catch(e) {}
+}
+
+async function resetPaging() {
+    if (pagingRunning) await stopPaging();
+    await fetch('/api/paging/reset', { method: 'POST' });
+    pagingFinished = false;
+    document.getElementById('btnPgStart').disabled = false;
+    document.getElementById('btnPgStep').disabled = false;
+    lastPagingState = null;
+    refreshPagingState();
+}
+
+async function refreshPagingState() {
+    if (activeTab !== 'paging') return;
+    try {
+        const r = await fetch('/api/paging/state');
+        const d = await r.json();
+        lastPagingState = d;
+
+        // Sync running state
+        if (d.running !== pagingRunning) {
+            pagingRunning = d.running;
+            document.getElementById('btnPgStart').disabled = pagingRunning || d.finished;
+            document.getElementById('btnPgStop').disabled = !pagingRunning;
+            document.getElementById('btnPgStep').disabled = pagingRunning;
+        }
+        if (d.finished) {
+            document.getElementById('btnPgStart').disabled = true;
+            document.getElementById('btnPgStep').disabled = true;
+        }
+
+        updatePagingDisplay(d);
+    } catch(e) {}
+}
+
+function updatePagingDisplay(d) {
+    // Stats
+    document.getElementById('pgStepNum').textContent = d.current_step;
+    document.getElementById('pgFaultNum').textContent = d.page_faults;
+    document.getElementById('pgFaultRate').textContent = d.fault_rate.toFixed(1) + '%';
+    document.getElementById('pgSeqIdx').textContent = `${d.seq_index} / ${d.total_instructions}`;
+
+    // Current instruction
+    const ci = d.current_instruction;
+    if (ci.addr >= 0) {
+        document.getElementById('pgCurrAddr').textContent = ci.addr;
+        document.getElementById('pgCurrPage').textContent = ci.page_no;
+        document.getElementById('pgCurrOff').textContent = ci.offset;
+        document.getElementById('pgCurrPhys').textContent = ci.physical_addr >= 0 ? ci.physical_addr : '缺页';
+    } else {
+        document.getElementById('pgCurrAddr').textContent = '—';
+        document.getElementById('pgCurrPage').textContent = '—';
+        document.getElementById('pgCurrOff').textContent = '—';
+        document.getElementById('pgCurrPhys').textContent = '—';
+    }
+
+    // Set timestamps on page table entries for eviction tracking
+    // Build page status map from frames
+    const framePageMap = {}; // page_no -> frame_no
+    const currentPage = ci.page_no >= 0 ? ci.page_no : -1;
+    for (const f of d.frames) {
+        if (f.page_no >= 0) framePageMap[f.page_no] = f.frame_no;
+    }
+
+    // Determine evicted pages (loaded before but now valid=false)
+    const evictedPages = new Set();
+    for (const pte of d.page_table) {
+        if (!pte.valid && pte.load_time >= 0) evictedPages.add(pte.page_no);
+    }
+
+    if (pagingView === 'basic') {
+        renderBasicView(d, framePageMap, currentPage);
+    } else {
+        renderOverviewView(d, framePageMap, currentPage, evictedPages);
+    }
+
+    // Sync speed slider
+    if (d.speed_ms) {
+        document.getElementById('speedSlider').value = d.speed_ms;
+        document.getElementById('speedLabel').textContent = d.speed_ms + 'ms';
+    }
+
+    // Last event
+    if (d.last_event) addPgEvent(d.last_event, d.had_page_fault ? 'error' : 'success');
+}
+
+function renderBasicView(d, framePageMap, currentPage) {
+    const container = document.getElementById('framesRow');
+    const seq = d.instruction_sequence || [];
+    const executed = d.executed_addrs || [];
+
+    let html = '';
+    for (const f of d.frames) {
+        const isCur = f.is_current;
+        const pn = f.page_no;
+        const loaded = pn >= 0;
+
+        html += `<div class="frame-box ${isCur ? 'current' : ''}">`;
+        html += `<div class="frame-header">`;
+        html += `<span class="frame-label">内存块 ${f.frame_no}</span>`;
+        html += `<span class="page-badge ${loaded ? 'loaded' : 'empty'}">`;
+        html += loaded ? `📄 页 ${pn}` : '空';
+        html += `</span></div>`;
+
+        if (loaded) {
+            html += `<div class="frame-instructions">`;
+            for (let off = 0; off < 10; off++) {
+                const addr = pn * 10 + off;
+                const isCurr = (addr === d.current_instruction.addr);
+                const isExec = (executed.length > addr && executed[addr] == 1) ? true : false;
+
+                let cls = 'frame-inst';
+                if (isCurr) cls += ' current-inst';
+                else if (isExec) cls += ' executed';
+                else cls += ' not-executed';
+
+                let nextAddr = '';
+                const seqIdx = seq.indexOf(addr);
+                if (seqIdx >= 0 && seqIdx < seq.length - 1) {
+                    nextAddr = `→ ${seq[seqIdx + 1]}`;
+                }
+                html += `<div class="${cls}">`;
+                html += `<span class="addr">指令 ${addr}</span>`;
+                html += `<span class="jump">${nextAddr}</span>`;
+                html += `</div>`;
+            }
+            html += `</div>`;
+        } else {
+            html += `<div class="empty-hint" style="padding:30px 0;">空</div>`;
+        }
+
+        html += `</div>`;
+    }
+    container.innerHTML = html;
+}
+
+function renderOverviewView(d, framePageMap, currentPage, evictedPages) {
+    const grid = document.getElementById('pageGrid');
+    const executed = d.executed_addrs || [];
+    const currAddr = d.current_instruction.addr;
+
+    let html = '';
+    for (let pg = 0; pg < 32; pg++) {
+        let cls = 'page-cell not-loaded';
+
+        if (pg === currentPage) {
+            cls = 'page-cell current-page';
+        } else if (framePageMap[pg] !== undefined) {
+            cls = 'page-cell in-memory';
+        }
+
+        // Count executed instructions in this page
+        let execCount = 0;
+        for (let off = 0; off < 10; off++) {
+            const addr = pg * 10 + off;
+            if (executed.length > addr && executed[addr] == 1) execCount++;
+        }
+
+        // Build instruction dots
+        let instHtml = '';
+        for (let off = 0; off < 10; off++) {
+            const addr = pg * 10 + off;
+            const isCurr = (addr === currAddr);
+            const isExec = (executed.length > addr && executed[addr] == 1);
+            let dotCls = 'inst-dot';
+            if (isCurr) dotCls += ' current-instr';
+            else if (isExec) dotCls += ' executed';
+            else dotCls += ' not-executed';
+            instHtml += `<div class="${dotCls}">${addr}</div>`;
+        }
+
+        html += `<div class="${cls}">`;
+        html += `<div class="pg-header">`;
+        html += `<span class="pg-num">📄 页 ${pg}</span>`;
+        html += `<span class="pg-range">${pg*10}–${pg*10+9}</span>`;
+        if (framePageMap[pg] !== undefined) {
+            html += `<span class="pg-frame">块${framePageMap[pg]}</span>`;
+        }
+        html += `<span style="font-size:0.65em;opacity:0.7;">${execCount}/10</span>`;
+        html += `</div>`;
+        html += `<div class="inst-grid">${instHtml}</div>`;
+        html += `</div>`;
+    }
+    grid.innerHTML = html;
+}
+
+function addPgEvent(msg, cls) {
+    const list = document.getElementById('pgEventList');
+    const hint = list.querySelector('.empty-hint'); if (hint) hint.remove();
+    const div = document.createElement('div');
+    div.className = `event-item ${cls||'info'}`;
+    div.textContent = `[${new Date().toLocaleTimeString('zh-CN',{hour12:false})}] ${msg}`;
+    list.insertBefore(div, list.firstChild);
+    while (list.children.length > 100) list.removeChild(list.lastChild);
+}
+
+// ============================================================
+// Polling
+// ============================================================
+function startPolling() {
+    stopPolling();
+
+    // Dynamic partition: 500ms interval
+    pollTimer = setInterval(() => {
+        if (activeTab === 'dynamic') refreshState();
+    }, 500);
+    eventPollTimer = setInterval(() => {
+        if (activeTab === 'dynamic') pollEvents();
+    }, 1000);
+
+    // Paging: adaptive interval, always running
+    pagingPollTimer = setInterval(() => {
+        if (activeTab === 'paging') refreshPagingState();
+    }, pagingPollInterval);
+}
+
+function stopPolling() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    if (eventPollTimer) { clearInterval(eventPollTimer); eventPollTimer = null; }
+    if (pagingPollTimer) { clearInterval(pagingPollTimer); pagingPollTimer = null; }
+}
+
+async function pollEvents() {
+    try {
+        const r = await fetch('/api/events');
+        const d = await r.json();
+        for (const evt of (d.events||[])) {
+            let cls = 'info';
+            if (evt.includes('成功')) cls = 'success';
+            if (evt.includes('失败')||evt.includes('不足')) cls = 'error';
+            addEventLog(evt, cls);
+        }
+    } catch(e) {}
+}
+
+// ============================================================
+// Init
+// ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('inputMemory').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && currentMode === 0) createProcess();
+    });
+    startPolling();
+    refreshState();
+});
+</script>
+
+</body>
+</html>

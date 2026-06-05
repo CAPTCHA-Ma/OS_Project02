@@ -1,0 +1,3 @@
+D:\Cmake\bin\cmake.exe -E rm -f CMakeFiles\memory_manager.dir/objects.a
+D:\MSYS2\ucrt64\bin\ar.exe qc CMakeFiles\memory_manager.dir/objects.a @CMakeFiles\memory_manager.dir\objects1.rsp
+D:\MSYS2\ucrt64\bin\g++.exe -O3 -DNDEBUG -Wl,--whole-archive CMakeFiles\memory_manager.dir/objects.a -Wl,--no-whole-archive -o memory_manager.exe -Wl,--out-implib,libmemory_manager.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\memory_manager.dir\linkLibs.rsp

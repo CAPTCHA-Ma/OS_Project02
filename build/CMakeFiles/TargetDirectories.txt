@@ -1,0 +1,3 @@
+D:/Code/OS/Project2/build/CMakeFiles/memory_manager.dir
+D:/Code/OS/Project2/build/CMakeFiles/edit_cache.dir
+D:/Code/OS/Project2/build/CMakeFiles/rebuild_cache.dir
